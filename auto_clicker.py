@@ -799,7 +799,7 @@ class AutoClickerApp:
         self.template_list_frame = self.operator_template_list_frame  # 兼容旧代码/旧探针
         self.template_group_hints: dict[str, tk.Label] = {}
         group_specs = [
-            ("干员名称（MaaOCR）", "显示名必须写对：与游戏内正式名完全一致，不能写昵称或错字",
+            ("干员名称（MaaOCR）", "显示名必须写对：\n与游戏内正式名完全一致\n不能写昵称、简写、\n同音字或错字",
              "operator", self.operator_template_list_frame),
             ("装备名称（MaaOCR）", "自动买装备 · 显示名须为正式名",
              "equipment", self.equipment_template_list_frame),
@@ -813,7 +813,7 @@ class AutoClickerApp:
             # 警示单独放下一行并限制换行宽度；和标题挤在同一行时，窄窗口会被裁掉。
             hint_label = tk.Label(
                 head, text=hint, bg=CARD, fg=WARN if kind == "operator" else MUTED,
-                font=self.f_small, anchor="w", justify="left", wraplength=px(360),
+                font=self.f_small, anchor="w", justify="left", wraplength=px(260),
             )
             hint_label.pack(anchor="w", fill="x", pady=(px(1), 0))
             self.template_group_hints[kind] = hint_label

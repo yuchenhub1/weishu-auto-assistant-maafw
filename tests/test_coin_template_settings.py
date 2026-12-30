@@ -36,8 +36,12 @@ class CoinTemplateSettingsTests(unittest.TestCase):
                     self.assertIn("请勿随意重命名程序文件", warning)
                     template_warning = app.template_group_hints["operator"]
                     self.assertIn("显示名必须写对", template_warning.cget("text"))
-                    self.assertIn("不能写昵称或错字", template_warning.cget("text"))
-                    # 独立下一行、带换行宽度；不能再和组标题挤一行导致右边被裁掉。
+                    self.assertIn("不能写昵称、简写、", template_warning.cget("text"))
+                    self.assertIn("同音字或错字", template_warning.cget("text"))
+                    # 不能依赖窗口宽度才换行：每句显式短行，即使字体/DPI变化也不会被右侧裁掉。
+                    lines = template_warning.cget("text").splitlines()
+                    self.assertEqual(len(lines), 4)
+                    self.assertLessEqual(max(map(len, lines)), 12)
                     self.assertGreater(template_warning.cget("wraplength"), 0)
                     self.assertLessEqual(template_warning.winfo_reqwidth(),
                                          template_warning.cget("wraplength"))
