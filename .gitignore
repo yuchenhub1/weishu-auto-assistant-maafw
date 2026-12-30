@@ -18,3 +18,9 @@ maa_selftest_result.txt
 
 # Local clean binary packages (large generated artifacts)
 发布包/
+
+# Local PyInstaller build artifacts
+_build_dist/
+_build_work/
+_build_stdout.log/
+*.spec

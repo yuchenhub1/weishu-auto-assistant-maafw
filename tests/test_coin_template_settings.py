@@ -34,6 +34,13 @@ class CoinTemplateSettingsTests(unittest.TestCase):
                     self.assertIn("模板名字必须写对", warning)
                     self.assertIn("不能写昵称、简写、同音字或错字", warning)
                     self.assertIn("请勿随意重命名程序文件", warning)
+                    template_warning = app.template_group_hints["operator"]
+                    self.assertIn("显示名必须写对", template_warning.cget("text"))
+                    self.assertIn("不能写昵称或错字", template_warning.cget("text"))
+                    # 独立下一行、带换行宽度；不能再和组标题挤一行导致右边被裁掉。
+                    self.assertGreater(template_warning.cget("wraplength"), 0)
+                    self.assertLessEqual(template_warning.winfo_reqwidth(),
+                                         template_warning.cget("wraplength"))
                     self.assertEqual(app._add_template_paths([sample], copy=True, kind="operator"), 1)
                     with patch.object(auto_clicker.simpledialog, "askstring", return_value="诗怀雅") as ask:
                         app._rename_template(0)
