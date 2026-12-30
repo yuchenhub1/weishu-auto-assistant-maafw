@@ -18,7 +18,7 @@ import winapi  # noqa: E402
 
 class Hotfix2113Tests(unittest.TestCase):
     def test_source_batch_launchers_are_windows_crlf(self):
-        self.assertEqual(core.VERSION, "1.0.1")
+        self.assertEqual(core.VERSION, "1.0.2")
         self.assertEqual(core.EDITION, "实验版")
         for name in ("启动助手.bat", "以管理员身份启动.bat", "run_from_source.bat"):
             raw = (ROOT / name).read_bytes()

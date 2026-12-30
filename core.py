@@ -24,7 +24,7 @@ import numpy as np
 
 APP_NAME = "卫戍自动倒转助手"
 EDITION = "实验版"
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 
 # ---------------------------------------------------------------------------
 # 数据结构
@@ -836,6 +836,21 @@ def parse_ocr_keywords(value: object) -> list[str]:
             seen.add(key)
             out.append(text)
     return out
+
+
+def map_enabled_operator_keywords(template_keywords: Sequence[str],
+                                  operator_local_indices: Sequence[int]) -> dict[int, str]:
+    """把OCR辅助词按“全部启用模板”的局部下标建映射，供买卖流程取用。
+
+    MatchResult.template_index包含装备模板；干员过滤列表的下标不能拿来直接索引。
+    模板顺序里夹着装备时（例如 干员A、干员B、装备C、装备D、干员E、干员F），
+    直接索引过滤后的干员词表会在E/F购买时越界，导致买后出售被跳过。
+    """
+    return {
+        int(local_i): template_keywords[int(local_i)]
+        for local_i in operator_local_indices
+        if 0 <= int(local_i) < len(template_keywords)
+    }
 
 
 def match_ocr_candidate_name(text: object, normalized: dict[str, str]) -> Optional[str]:
@@ -2940,8 +2955,10 @@ class Engine(threading.Thread):
             ]
             operator_templates = [templates[local_i] for local_i in operator_local_indices]
             operator_labels = [template_labels[local_i] for local_i in operator_local_indices]
-            operator_ocr_keywords = [template_ocr_keywords[local_i]
-                                     for local_i in operator_local_indices]
+            # 注意：MatchResult.template_index 是“所有启用模板（含装备）”里的下标。
+            # 不能用只含干员的过滤列表去索引；模板顺序混过装备时会越界/读错关键词。
+            operator_keyword_by_local = map_enabled_operator_keywords(
+                template_ocr_keywords, operator_local_indices)
             # 「领奖时排除干员」是独立于买牌模板的另一组图；只在自动处理晋升奖励时使用。
             reward_exclude_templates: list[TemplateImage] = []
             reward_exclude_labels: list[str] = []
@@ -3202,7 +3219,7 @@ class Engine(threading.Thread):
                                         reward_exclude_templates=reward_exclude_templates,
                                         reward_exclude_labels=reward_exclude_labels,
                                         operator_name=template_labels[elite_idx],
-                                        operator_keywords=operator_ocr_keywords[elite_idx],
+                                        operator_keywords=operator_keyword_by_local.get(elite_idx, ""),
                                     )
                                 except (RewardOptionsExcluded, RewardAutoSellError):
                                     raise
@@ -3493,7 +3510,7 @@ class Engine(threading.Thread):
                                     reward_exclude_templates=reward_exclude_templates,
                                     reward_exclude_labels=reward_exclude_labels,
                                     operator_name=template_labels[result.template_index],
-                                    operator_keywords=operator_ocr_keywords[result.template_index],
+                                    operator_keywords=operator_keyword_by_local.get(result.template_index, ""),
                                 )
                             except (RewardOptionsExcluded, RewardAutoSellError):
                                 raise

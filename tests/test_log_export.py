@@ -41,7 +41,7 @@ class LogExportTests(unittest.TestCase):
             raw = target.read_bytes()
             self.assertTrue(raw.startswith(b"\xef\xbb\xbf"))
             text = raw.decode("utf-8-sig")
-            self.assertIn("卫戍自动倒转助手 实验版 v1.0.1 运行日志", text)
+            self.assertIn("卫戍自动倒转助手 实验版 v1.0.2 运行日志", text)
             self.assertIn("本次启动以来共 2 行", text)
             self.assertIn("[12:00:00] 程序已启动", text)
             self.assertIn("[12:00:05] 测试一行日志", text)

@@ -1,6 +1,6 @@
 # 卫戍自动倒转助手 · 自动连点（图像识别）
 
-> **本仓库是卫戍自动倒转助手的 MaaFramework 独立实验方向，当前版本：实验版 v1.0.1**。相对稳定并持续更新，但不替代正式稳定版。实验说明与变更记录见 [README_实验说明](README_实验说明.md)。
+> **本仓库是卫戍自动倒转助手的 MaaFramework 独立实验方向，当前版本：实验版 v1.0.2**。相对稳定并持续更新，但不替代正式稳定版。实验说明与变更记录见 [README_实验说明](README_实验说明.md)。
 >
 > 正式稳定版（不使用 MaaFW）位于 [yuchenhub1/weishu-auto-assistant](https://github.com/yuchenhub1/weishu-auto-assistant)。以下保留原 v2.11.2 基线功能说明，MaaFW 实验改动以实验说明为准。
 

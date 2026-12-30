@@ -36,6 +36,18 @@ FRAME64_HITS = [
 
 
 class ShopOcrMatchTests(unittest.TestCase):
+    def test_operator_keyword_map_keeps_unfiltered_template_indices(self):
+        # 实拍日志：模板顺序为 干员A、干员B、装备C、装备D、干员E(雪猎)、干员F(诗怀雅)。
+        # MatchResult.template_index=4/5 时，旧代码用只含4个干员的词表[4]/[5]取值→
+        # list index out of range，买后立即卖整段被跳过。映射必须保留原局部下标。
+        all_enabled_keywords = ["卡西米尔", "谢拉格", "", "", "雪猎关键词", "诗怀雅关键词"]
+        mapped = core.map_enabled_operator_keywords(all_enabled_keywords, [0, 1, 4, 5])
+        self.assertEqual(mapped[4], "雪猎关键词")
+        self.assertEqual(mapped[5], "诗怀雅关键词")
+        self.assertNotIn(2, mapped)
+        self.assertNotIn(3, mapped)
+        self.assertEqual(mapped.get(2, ""), "")
+
     def test_real_frame_hits_match_six_names_and_reject_trait_decoys(self):
         labels = ["寻呼模块", "凯瑟琳", "Miss.Christine", "迷迭香", "风絮", "妮芙", "远见", "炎"]
         results = core.match_shop_ocr_cards(FRAME64_HITS, labels)

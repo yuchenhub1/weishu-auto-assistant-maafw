@@ -29,7 +29,7 @@ class CoinTemplateSettingsTests(unittest.TestCase):
                 root = tk.Tk(); root.withdraw()
                 try:
                     app = auto_clicker.AutoClickerApp(root)
-                    self.assertEqual(root.title(), "卫戍自动倒转助手 实验版 v1.0.1")
+                    self.assertEqual(root.title(), "卫戍自动倒转助手 实验版 v1.0.2")
                     warning = app.lbl_resolution_warning.cget("text")
                     self.assertIn("模板名字必须写对", warning)
                     self.assertIn("不能写昵称、简写、同音字或错字", warning)
