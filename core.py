@@ -24,7 +24,7 @@ import numpy as np
 
 APP_NAME = "卫戍自动倒转助手"
 EDITION = "实验版"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 # ---------------------------------------------------------------------------
 # 数据结构
@@ -1399,6 +1399,52 @@ def map_reward_ocr_visible_names(
     return result
 
 
+def map_reward_ocr_keyword_names(
+    centers: Sequence[tuple[int, int]],
+    ocr_hits: Sequence[tuple[str, float, Sequence[int]]],
+    keyword_rules: Sequence[tuple[str, str]],
+    min_confidence: float = REWARD_OCR_NAME_MIN_CONFIDENCE,
+) -> list[Optional[tuple[str, float, str]]]:
+    """奖励三选一：名字被读错时，用已配置的盟约/辅助关键词确认是哪张选项。
+
+    实拍锏在商店名被OCR读成「铜」，但卡面同列的卡西米尔/谢拉格/莱塔尼亚
+    仍清晰。这里复用同一套“全部关键词在同一列”的安全匹配，再把命中的
+    选项名还原为配置里的正式显示名。返回(正式名, 词置信度, 词串)。
+    """
+    result: list[Optional[tuple[str, float, str]]] = [None for _ in centers]
+    if len(centers) != 3:
+        return result
+    labels: list[str] = []
+    keywords: list[str] = []
+    for raw_label, raw_keywords in keyword_rules:
+        label = str(raw_label).strip()
+        kw = str(raw_keywords or "").strip()
+        if not normalize_reward_ocr_name(label) or not parse_ocr_keywords(kw):
+            continue
+        labels.append(label)
+        keywords.append(kw)
+    if not labels:
+        return result
+    matches = match_shop_ocr_cards(
+        ocr_hits, labels, min_confidence=float(min_confidence),
+        template_keywords=keywords,
+    )
+    expected_x = [x - 62 for x, _y in centers]
+    pitch = max(1.0, (expected_x[-1] - expected_x[0]) / 2.0)
+    for idx, match in enumerate(matches):
+        if match.template_index < 0 or not match.ocr_context:
+            continue
+        cx = int(round(match.center[0]))
+        k = min(range(len(centers)), key=lambda i: abs(cx - expected_x[i]))
+        # 盟约词把卡片归到最近的三选一格；离得太远说明不是奖励选项卡。
+        if abs(cx - expected_x[k]) > pitch * 0.50:
+            continue
+        old = result[k]
+        if old is None or match.score > old[1]:
+            result[k] = (labels[idx], float(match.score), str(match.ocr_context))
+    return result
+
+
 def verify_same_match(first: MatchResult, check: MatchResult, threshold: float) -> bool:
     """命中前复核：复核图里是否还是第一次看到的那张牌。
 
@@ -2081,9 +2127,32 @@ class Engine(threading.Thread):
             for i, t in enumerate(excluded_templates)
         ]
 
+        # OCR辅助词/盟约词属于已配置的干员身份，不要求该模板当前启用：
+        # 可能只启用诗怀雅，但奖励里照样会出现被读成“铜”的锏，仍须认回正式名。
+        keyword_rules: list[tuple[str, str]] = []
+        for i in range(min(len(cfg.templates), len(cfg.template_ocr_keywords))):
+            if cfg.template_kind_at(i) != "operator":
+                continue
+            kw = str(cfg.template_ocr_keywords[i] or "").strip()
+            if not parse_ocr_keywords(kw):
+                continue
+            label = (str(cfg.template_names[i]).strip()
+                     if i < len(cfg.template_names) and str(cfg.template_names[i]).strip()
+                     else Path(cfg.templates[i]).stem)
+            keyword_rules.append((label, kw))
+
+        def chosen_keywords_for(name: str) -> str:
+            key = normalize_reward_ocr_name(name)
+            for rule_label, rule_keywords in keyword_rules:
+                if normalize_reward_ocr_name(rule_label) == key:
+                    return rule_keywords
+            return ""
+
         # ---- MaaFW实验版：优先读奖励三张卡的干员名（只认已配置目标/排除名）----
         ocr_names: list[Optional[tuple[str, float]]] = [None for _ in centers]
         visible_reward_names: list[Optional[tuple[str, float]]] = [None for _ in centers]
+        context_reward_names: list[Optional[tuple[str, float, str]]] = [None for _ in centers]
+        context_notes: list[str] = []
         ocr_read_ok = False
         if reward_ocr_reader is not None:
             try:
@@ -2093,9 +2162,34 @@ class Engine(threading.Thread):
                     list(target_labels_full) + list(excluded_labels_full),
                 )
                 visible_reward_names = map_reward_ocr_visible_names(centers, raw_hits)
+                if keyword_rules:
+                    context_reward_names = map_reward_ocr_keyword_names(
+                        centers, raw_hits, keyword_rules)
+                    for k, ctx_hit in enumerate(context_reward_names):
+                        if ctx_hit is None:
+                            continue
+                        ctx_label, ctx_score, ctx_words = ctx_hit
+                        existing = ocr_names[k]
+                        if (existing is not None
+                                and normalize_reward_ocr_name(existing[0])
+                                != normalize_reward_ocr_name(ctx_label)):
+                            self._log(
+                                f"晋升奖励：选项{k + 1}名字OCR为「{existing[0]}」，"
+                                f"但盟约词指向「{ctx_label}」，两路冲突，本次不采用盟约词。"
+                            )
+                            context_reward_names[k] = None
+                            continue
+                        if existing is None or ctx_score > existing[1]:
+                            ocr_names[k] = (ctx_label, ctx_score)
+                        context_notes.append(
+                            f"第{k + 1}个={ctx_label}（盟约词：{ctx_words}，"
+                            f"最低置信度 {ctx_score:.3f}）"
+                        )
                 ocr_read_ok = True
             except Exception as exc:  # noqa: BLE001 - OCR失败仍可用旧模板
                 self._log(f"晋升奖励：MaaOCR 认名字失败，继续用模板分数：{exc}")
+            if context_notes:
+                self._log("晋升奖励：OCR盟约词确认选项 → " + "，".join(context_notes))
             recognized = [
                 f"第{k + 1}个={hit[0]}(置信度{hit[1]:.2f})"
                 for k, hit in enumerate(ocr_names) if hit is not None
@@ -2165,11 +2259,13 @@ class Engine(threading.Thread):
                     and (ocr_target_k is None or hit[1] > ocr_names[ocr_target_k][1])):
                 ocr_target_k = k
         chosen_reward_name = ""
+        chosen_keywords = ""
         if ocr_target_k is not None:
             chosen_k = ocr_target_k
             hit = ocr_names[chosen_k]
             assert hit is not None
             chosen_reward_name = str(hit[0])
+            chosen_keywords = chosen_keywords_for(chosen_reward_name)
             zero_x, zero_y = centers[chosen_k]
             click_x = region[0] + zero_x - 62 + cfg.offset_x
             click_y = region[1] + zero_y + 264 + cfg.offset_y
@@ -2184,6 +2280,7 @@ class Engine(threading.Thread):
             label = (labels[match.template_index] if match.template_index < len(labels)
                      else Path(templates[match.template_index].path).name)
             chosen_reward_name = str(label)
+            chosen_keywords = chosen_keywords_for(chosen_reward_name)
             self._log(
                 f"晋升奖励：检测到 {len(centers)} 个0费选项，"
                 f"优先选启用目标「{label}」（匹配 {match.score:.3f}）"
@@ -2192,8 +2289,13 @@ class Engine(threading.Thread):
         else:
             chosen_k = allowed[0]
             visible_hit = visible_reward_names[chosen_k]
-            if visible_hit is not None:
+            context_hit = context_reward_names[chosen_k]
+            if context_hit is not None:
+                chosen_reward_name = str(context_hit[0])
+                chosen_keywords = str(context_hit[2])
+            elif visible_hit is not None:
                 chosen_reward_name = str(visible_hit[0])
+                chosen_keywords = chosen_keywords_for(chosen_reward_name)
             zero_x, zero_y = centers[chosen_k]
             # 0 费徽章在卡片右上角；三张卡等距并排，往左62、往下264就是对应卡面中部。
             click_x = region[0] + zero_x - 62 + cfg.offset_x
@@ -2237,7 +2339,7 @@ class Engine(threading.Thread):
                     self._log("晋升奖励：已选好，奖励界面消失，继续。")
                     if cfg.reward_auto_sell and not self._stop_event.is_set():
                         try:
-                            self._auto_sell_reward_operator(cfg, chosen_reward_name)
+                            self._auto_sell_reward_operator(cfg, chosen_reward_name, chosen_keywords)
                         except RewardAutoSellError:
                             raise
                         except Exception as exc:  # noqa: BLE001
@@ -2288,7 +2390,8 @@ class Engine(threading.Thread):
             return
         self._reward_bench_baseline = (bbox, shot.copy())
 
-    def _auto_sell_reward_operator(self, cfg: ClickerConfig, chosen_reward_name: str = "") -> None:
+    def _auto_sell_reward_operator(self, cfg: ClickerConfig, chosen_reward_name: str = "",
+                                   chosen_keywords: str = "") -> None:
         """领奖后定位变化最强的奖励干员候选，OCR核对领奖时选到的名字后才出售。"""
         baseline = self._reward_bench_baseline
         self._reward_bench_baseline = None
@@ -2398,21 +2501,27 @@ class Engine(threading.Thread):
         # 必须OCR读到领奖时选择的名字；最主导变化只负责给候选，不能绕过身份校验。
         hits, sw, sh = full_ocr()
         detail_status, observed = classify_selected_operator_ocr(
-            hits, chosen_reward_name, sw, sh)
+            hits, chosen_reward_name, sw, sh, target_keywords=chosen_keywords)
         if detail_status == "shop_card":
             raise RewardAutoSellError(
                 "奖励后自动卖出：点击变化格位后看到了「确认购买」（商店牌），未按出售键，已停止。"
             )
-        if detail_status != "expected":
+        if detail_status not in ("expected", "keyword_only"):
             raise RewardAutoSellError(
                 "奖励后自动卖出：点击候选格位后没有确认是刚领到的奖励干员"
                 f"（期望「{chosen_reward_name}」，实际OCR读到「{observed or '无'}」，状态{detail_status}）；"
                 "未按出售键、未按ESC，已停止。"
             )
-        self._log(
-            f"奖励后自动卖出：点击后详情OCR确认「{observed}」就是所选奖励「{chosen_reward_name}」，"
-            "且有「出售」按钮 → 按出售键。"
-        )
+        if detail_status == "keyword_only":
+            self._log(
+                f"奖励后自动卖出：详情名字OCR未读准，但盟约词「{observed}」确认是所选奖励"
+                f"「{chosen_reward_name}」，且有「出售」按钮 → 按出售键。"
+            )
+        else:
+            self._log(
+                f"奖励后自动卖出：点击后详情OCR确认「{observed}」就是所选奖励「{chosen_reward_name}」，"
+                "且有「出售」按钮 → 按出售键。"
+            )
         if (cfg.foreground_only and cfg.target_window.strip()
                 and not self.backend.is_foreground(cfg.target_window)):
             raise RewardAutoSellError("奖励后自动卖出：目标窗口已不在前台，未按出售键。")
@@ -2422,7 +2531,7 @@ class Engine(threading.Thread):
             return
         hits_after, sw, sh = full_ocr()
         after_status, after_observed = classify_selected_operator_ocr(
-            hits_after, chosen_reward_name, sw, sh)
+            hits_after, chosen_reward_name, sw, sh, target_keywords=chosen_keywords)
         if after_status != "none":
             raise RewardAutoSellError(
                 "奖励后自动卖出：已发送出售键，但画面仍显示详情/其他界面"

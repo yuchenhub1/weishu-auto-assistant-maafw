@@ -3819,6 +3819,16 @@ def _maa_frozen_selftest() -> int:
              ("史尔特尔", 0.999, (1468, 1203, 132, 43)),
              ("耀骑士临光", 0.999, (1763, 1203, 161, 43))],
         )
+        _reward_keyword_names = core.map_reward_ocr_keyword_names(
+            [(1119, 41), (1414, 42), (1709, 42)],
+            [("卡西米尔", 0.999, (990, 163, 141, 33)),
+             ("谢拉格", 1.0, (995, 194, 118, 35)),
+             ("梁莱塔尼亚", 0.821, (989, 227, 142, 35)),
+             ("铜", 0.92, (1038, 292, 39, 37)),
+             ("帕拉斯", 0.996, (1263, 289, 101, 39)),
+             ("史尔特尔", 1.0, (1561, 291, 127, 37))],
+            [("锏", "卡西米尔, 谢拉格, 莱塔尼亚")],
+        )
         reward_auto_sell_ok = (
             core.analyze_reward_bench_change(_before, _after).kind == "changed"
             and core.analyze_reward_bench_change(_before, _ambiguous).kind == "ambiguous"
@@ -3831,6 +3841,8 @@ def _maa_frozen_selftest() -> int:
             and (_reward_visible_with_trait[0] or ("", 0))[0] == "机械师"
             and core.operator_title_ocr_close("缪尔赛思", "膠尔赛思")
             and not core.operator_title_ocr_close("史尔特尔", "缪尔赛思")
+            and (_reward_keyword_names[0] or ("", 0, ""))[0] == "锏"
+            and (_reward_keyword_names[1] is None and _reward_keyword_names[2] is None)
             and issubclass(core.CoinUseIncomplete, RuntimeError)
         )
         text = (f"OK={got is not None}\nvalue={got[0] if got else None}\n"

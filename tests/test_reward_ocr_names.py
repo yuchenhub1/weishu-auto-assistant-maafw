@@ -82,6 +82,50 @@ class RewardOcrNameTests(unittest.TestCase):
         mapped = core.map_reward_ocr_names(centers, hits, ["帕拉斯", "酒神"])
         self.assertEqual(mapped, [None, None, None])
 
+    def test_jian_misread_as_tong_is_recovered_by_configured_context_keywords(self):
+        # 评论反馈实拍：奖励选项把锏读成铜，但同一张卡的盟约词仍清晰。
+        # 锏模板即使当前没启用，它的OCR辅助词也应能帮助认回正式名。
+        centers = core.find_reward_option_centers(self.none)
+        hits = [
+            ("卡西米尔", 0.999, (990, 163, 141, 33)),
+            ("谢拉格", 1.0, (995, 194, 118, 35)),
+            ("梁莱塔尼亚", 0.821, (989, 227, 142, 35)),
+            ("铜", 0.92, (1038, 292, 39, 37)),
+            ("帕拉斯", 0.996, (1263, 289, 101, 39)),
+            ("史尔特尔", 1.0, (1561, 291, 127, 37)),
+        ]
+        ctx = core.map_reward_ocr_keyword_names(
+            centers, hits, [("锏", "卡西米尔, 谢拉格, 莱塔尼亚")])
+        self.assertIsNotNone(ctx[0])
+        self.assertEqual(ctx[0][0], "锏")
+        self.assertIn("谢拉格", ctx[0][2])
+        self.assertIsNone(ctx[1])
+        self.assertIsNone(ctx[2])
+
+        cfg = core.ClickerConfig(
+            foreground_only=False, click_interval_ms=1, reward_confirm_delay_ms=0,
+            reward_auto_sell=True,
+            templates=["fake0.png", "fake1.png", "fake2.png"],
+            template_names=["酒神", "帕拉斯", "锏"],
+            template_ocr_keywords=["", "", "卡西米尔, 谢拉格, 莱塔尼亚"],
+        )
+        backend = _RewardBackend(self.none)
+        logs = []
+        eng = core.Engine(cfg, backend, log_callback=logs.append)
+        with patch.object(eng, "_auto_sell_reward_operator") as sell:
+            handled = eng._handle_reward_screen(
+                cfg, self.none, self.region, [], [], reward_ocr_reader=lambda shot: hits)
+        self.assertTrue(handled)
+        zx, zy = centers[0]
+        expected = (self.region[0] + zx - 62, self.region[1] + zy + 264)
+        self.assertEqual(backend.clicks, [expected, expected])
+        self.assertTrue(any("OCR盟约词确认选项" in line and "第1个=锏" in line for line in logs))
+        # 自动卖出必须拿到还原后的正式名「锏」和它的盟约词，不能拿误读的「铜」去核对详情。
+        sell.assert_called_once()
+        self.assertEqual(sell.call_args.args[0], cfg)
+        self.assertEqual(sell.call_args.args[1], "锏")
+        self.assertIn("谢拉格", sell.call_args.args[2])
+
     def test_ocr_name_target_overrides_low_template_score_and_clicks_middle_card(self):
         backend = _RewardBackend(self.none)
         logs = []

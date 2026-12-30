@@ -348,6 +348,21 @@ class RewardAutoSellEngineTests(unittest.TestCase):
         self.assertTrue(game.sold)
         self.assertTrue(any("详情OCR确认「缪尔赛思」" in x for x in logs))
 
+    def test_jian_detail_title_misread_but_context_keyword_confirms_and_sells(self):
+        cfg = self._cfg()
+        game = self._game()
+        logs = []
+        eng = self._engine(game, cfg, logs)
+        # 详情大字仍可能把锏读成铜；但目标配置的盟约词出现且有出售按钮，可确认身份。
+        eng._reward_ocr_reader = lambda shot: (
+            [("铜", 0.90, (24, 50, 70, 34)),
+             ("谢拉格", 0.99, (24, 76, 100, 24)),
+             ("出售", 1.0, (130, 210, 70, 28))] if game.selection else [])
+        eng._auto_sell_reward_operator(cfg, "锏", "卡西米尔, 谢拉格, 莱塔尼亚")
+        self.assertEqual(game.keys, [ord("X")])
+        self.assertTrue(game.sold)
+        self.assertTrue(any("盟约词「谢拉格」确认是所选奖励「锏」" in x for x in logs))
+
     def test_config_allows_reward_auto_sell_and_old_elite_sell_together(self):
         cfg = self._cfg(templates=["dummy.png"], template_enabled=[True])
         cfg.reward_enabled = False
