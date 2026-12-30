@@ -1,0 +1,38 @@
+卫戍自动倒转助手 v2.12.0-maafw.18 实验版 — 第三方组件说明
+========================================================
+
+本程序使用 Python 及其开源生态打包为 Windows 单文件程序。
+随程序分发的第三方组件包括（不限于）：
+
+- Python (CPython) — Python Software Foundation License
+  https://docs.python.org/3/license.html
+- Tcl/Tk — Tcl/Tk License
+  https://www.tcl.tk/software/tcltk/license.html
+- PyInstaller (bootloader) — GPLv2 with the PyInstaller exception（用于生成单文件可执行程序）
+  https://pyinstaller.org/en/stable/license.html
+- Pillow — HPND / MIT-CMU License
+  https://python-pillow.org/
+- NumPy — BSD-3-Clause License
+  https://numpy.org/
+- OpenCV (opencv-python-headless) — Apache-2.0 License
+  https://opencv.org/license/
+
+本实验版额外包含 MaaFramework 及其 OCR 相关组件：
+
+- MaaFramework 6.0.0 — GNU LGPL-3.0（实验版内置的 MaaFW Windows运行库）
+  https://github.com/MaaXYZ/MaaFramework
+  许可全文见 licenses/MaaFramework-LGPL-3.0.txt
+- MaaCommonAssets PP-OCRv6 tiny 中文OCR模型（det.onnx / rec.onnx / keys.txt）
+  MaaCommonAssets — MIT License, Copyright (c) 2023 MAA
+  https://github.com/MaaXYZ/MaaCommonAssets
+  许可全文见 licenses/MaaCommonAssets-MIT.txt
+  模型基于 PaddlePaddle/PaddleOCR（Apache-2.0）转换
+  https://github.com/PaddlePaddle/PaddleOCR
+  许可全文见 licenses/PaddleOCR-Apache-2.0.txt
+- MaaFramework 运行库内随附的 ONNX Runtime、DirectML、OpenCV 等第三方二进制
+  按各自项目许可分发；详见 https://github.com/MaaXYZ/MaaFramework 及其许可证清单。
+
+请以各项目当前发布的授权文本为准。上述第三方组件并非本项目原创，
+本项目仅按其各自许可条件随成品程序分发。
+
+本项目的原创源码使用 MIT License，详见随包 LICENSE 文件。

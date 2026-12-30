@@ -1,0 +1,3 @@
+# Experimental only. Do not add to the stable assistant's requirements.
+MaaFw==6.0.0
+# OCR models: MaaCommonAssets OCR/ppocr_v6/tiny (det.onnx, rec.onnx, keys.txt)

@@ -1,0 +1,20 @@
+config.json
+error.log
+debug.log
+templates/
+logs/
+runtime_tmp/
+__pycache__/
+*.py[cod]
+*.exe
+*.zip
+*.bak
+
+# Local MaaFW experiment runtime/models (large, LGPL; not release content)
+maafw_lab/runtime/
+maafw_lab/ocr_pilot_result.json
+maa_selftest_source.txt
+maa_selftest_result.txt
+
+# Local clean binary packages (large generated artifacts)
+发布包/
