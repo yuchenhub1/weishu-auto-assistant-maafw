@@ -1,7 +1,7 @@
 # 卫戍自动倒转助手 · MaaFW 实验分支
 
 这是与正式版隔离的实验目录，起点是 **正式版 v2.11.2 的干净源码快照**。
-当前实验版本号：`2.12.0-maafw.18`。
+当前实验版本号：`2.12.0-maafw.19`。
 
 - 正式版（继续做稳定更新，不引入 MaaFW）：`..\卫戍协议自动倒转工具\卫戍自动倒转助手\`
 - 实验版（本目录，尝试 MaaFramework 优化）：`..\卫戍自动倒转助手_MaaFW实验版\`
@@ -212,14 +212,23 @@ v7仍不触发锏，进一步逐帧OCR作者23:34录屏发现：
 
 冻结v18自检通过；v18 exe 大小145,358,926字节，SHA-256 `55884F120FC3C6624EDEF83AECB42D54BE0D76273E8EB75F9C14DA00C03D9B61`。默认exe/两个bat已指向v18。
 
+## 第十七项修复：同步正式稳定版v2.11.3的管理员权限检测（2.12.0-maafw.19）
+
+- 昨天第一类问题也是管理员权限/UIPI：游戏以管理员运行、工具普通权限时，Windows会拦截模拟点击/按键，表现为“显示运行中但点不动”。正式稳定版v2.11.3已修，但MaaFW实验分支此前只带了CRLF启动bat，**没有把权限检测移植进来**；v18 Releases说明里的这一限制由本版补齐。
+- v19从稳定版v2.11.3同步：`winapi.is_process_elevated` / `is_current_process_elevated` / `target_requires_elevation` / `shell_execute_runas`，UI新增启动后权限检查、开始前权限门禁、提示后`ShellExecuteW("runas")`一键UAC重启；取消UAC/点否时说明原因，不开始自动操作。已是管理员不重复提示。`run_from_source.bat`同步为Windows CRLF。
+- 只同步权限/启动热修，不把MaaFW合并回稳定版，也不把稳定版其它方向改入MaaFW。离线界面测试设置`AUTO_CLICKER_SKIP_ELEVATION_CHECK=1`，不弹真实UAC框。
+- 新增`tests/test_maafw_hotfix.py`4项：三个启动bat CRLF、权限探测布尔、权限不一致策略、同意UAC后关闭旧窗/拒绝或失败不关窗。全量**140项通过**。冻结v19自检通过。
+
+冻结v19自检通过；v19 exe 大小145,363,034字节，SHA-256 `09DD8591FCEE3766BD33E551400D08D1D81D0AF4281B24F502D5377208FE2B82`。默认exe/两个bat已指向v19。
+
 ## 直接运行（实验版 exe）
 
-- 本目录已有 `卫戍自动倒转助手.exe`（实验版，标题显示 `v2.12.0-maafw.18`），可直接双击；`启动助手.bat` 也已经修成 Windows CRLF 并实测能启动。
+- 本目录已有 `卫戍自动倒转助手.exe`（实验版，标题显示 `v2.12.0-maafw.19`），可直接双击；`启动助手.bat` 也已经修成 Windows CRLF 并实测能启动。
 - 这是**实验版 exe**：已把 MaaFW 6.0 的 Windows 运行库（`maa/bin`）和 OCR 模型一起打进单文件包，约145MB；第一次启动要解压，实测约4～6秒才出现窗口，请稍等。
 - 第一次运行若 Windows 提示未知发布者，确认是自己从本目录启动的之后选择「仍要运行」；管理员 bat 还会经过 Windows/UAC 安全确认。
 - 资金数字已经固定走 MaaOCR，不需要勾选任何实验开关。到「高级设置 → 资金数字区域」标定/预览/测试读资金即可。
-- 冻结 exe 的 `--maa-self-test` 自检版本v18：资金`78`、奖励名、商店普通名字、单字名脚注干扰、盟约关键词回退、选中详情安全分类、鼠标客户区安全检查、奖励后最主导候选及选项可见名OCR/同名去重/机械师特性词干扰/缪尔赛思OCR一字容错/金币失败回退类型检查均通过。v18 exe 大小145,358,926字节，SHA-256 `55884F120FC3C6624EDEF83AECB42D54BE0D76273E8EB75F9C14DA00C03D9B61`；自检结果在 `maafw_lab/frozen_selftest_result.txt`。默认exe与两个启动bat已指向v18。
-- 复现有构建脚本 `build_maafw_exe.ps1`。本实验没有推送 GitHub，也没有替换正式版。
+- 冻结 exe 的 `--maa-self-test` 自检版本v19：资金`78`、奖励名、商店普通名字、单字名脚注干扰、盟约关键词回退、选中详情安全分类、鼠标客户区安全检查、奖励后最主导候选及选项可见名OCR/同名去重/机械师特性词干扰/缪尔赛思OCR一字容错/金币失败回退类型检查均通过。v19 exe 大小145,363,034字节，SHA-256 `09DD8591FCEE3766BD33E551400D08D1D81D0AF4281B24F502D5377208FE2B82`；自检结果在 `maafw_lab/frozen_selftest_result.txt`。默认exe与两个启动bat已指向v19。
+- 复现有构建脚本 `build_maafw_exe.ps1`。已发布到GitHub独立实验仓库 `yuchenhub1/weishu-auto-assistant-maafw`；没有替换正式稳定版，也不把MaaFW并入稳定版。
 - **发布包位置**：本仓库的GitHub Release提供Windows成品zip和SHA-256；源码目录只保留源码、资源和示例配置，不提交个人`config.json`、模板、日志和运行时依赖。本地解压后直接运行 `卫戍自动倒转助手.exe` 或 `启动助手.bat`。
 
 ## 两个方向分开维护
@@ -246,6 +255,6 @@ MaaOCR 只做 OCR：Win32 控制器仅用于 Tasker 初始化，输入方法固�
 - `tests/test_money_ocr.py` 7 项：注入 reader 时直接走 OCR 且旧模板不会被调用、无 reader 的旧测试兼容、OCR 返回 None 不当作 0 资金、OCR 异常只提示一次且本次运行不切回旧模板、版本/无旧开关字段、真实 MaaFW 读取录屏资金 `78`（置信度 ≥0.90）、后台预热调用立即返回且首次读取自动等待预热成功。
 - `tests/test_reward_ocr_names.py` 9 项：三张真实名字框映射、去标点/前后缀容错/单字安全、低置信度与非名字文字过滤、OCR目标优先于点选中间、OCR排除优先于目标并选下一项、三项全排除不点击、OCR异常回退原模板、没有匹配保持默认最左、真实 MaaOCR 读两组真实奖励名。
 - `tests/test_shop_ocr.py` 19项：除原有名字/脚注/单字门槛/整机买牌外，新增盟约词对“铜”误读的兜底、全部词必须同列且≥0.75、名称+盟约双重确认、名字完全漏读时位置推算、单关键词别名、配置存取，以及“名称+盟约/纯盟约确认后不再等第二次OCR直接点击”的整机测试。
-- 总测试**136项**（含 `tests/test_coin_template_settings.py` 的OCR盟约词界面测试、`tests/test_pointer_safety.py`5项鼠标安全测试和`tests/test_reward_auto_sell.py`24项新功能测试）。
+- 总测试**140项**（含 `tests/test_coin_template_settings.py` 的OCR盟约词界面测试、`tests/test_pointer_safety.py`5项鼠标安全测试、`tests/test_reward_auto_sell.py`24项新功能测试和`tests/test_maafw_hotfix.py`4项v2.11.3权限热修同步测试）。
 - `tests/test_sell_ocr_guard.py` 10项：偏移越过备战区底边时自动改点本体中心、误选商店牌/别的干员立即停且不按ESC或X、OCR校验异常不发任何按键、点空不按ESC而重定位再试、三次点空绝不按ESC/X、强SIFT+目标盟约辅助词可确认继续出售、弱SIFT+盟约词仍停止且不按键、短时窗选最高内点SIFT候选、左上详情名+出售/确认购买分类。
 - 实验版 exe 冻结自检结果见 `maafw_lab/frozen_selftest_result.txt`；启动 bat 已实测可打开 GUI。

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -14,6 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+# 这些是离线界面测试，不能让自动权限提示真的弹出来等待用户点按钮。
+os.environ.setdefault("AUTO_CLICKER_SKIP_ELEVATION_CHECK", "1")
 import auto_clicker  # noqa: E402
 
 

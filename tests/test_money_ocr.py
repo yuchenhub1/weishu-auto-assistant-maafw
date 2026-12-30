@@ -94,7 +94,7 @@ class MoneyOcrPrimaryTests(unittest.TestCase):
         self.assertEqual(len(hits), 1)
 
     def test_experimental_version_and_no_fallback_option_remains(self):
-        self.assertEqual(core.VERSION, "2.12.0-maafw.18")
+        self.assertEqual(core.VERSION, "2.12.0-maafw.19")
         self.assertNotIn("money_ocr_fallback", core.ClickerConfig.__dataclass_fields__)
 
     @unittest.skipUnless((ROOT / "maafw_lab" / "runtime" / "maa" / "bin" / "MaaFramework.dll").is_file(),

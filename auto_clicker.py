@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import queue
 import shutil
+import subprocess
 import sys
 import time
 import traceback
@@ -279,6 +280,8 @@ class AutoClickerApp:
         self._bench_calib_first: Optional[tuple[int, int]] = None
         self._coin_calib_first: Optional[tuple[int, int]] = None
         self._money_calib_first: Optional[tuple[int, int]] = None
+        self._elevation_relaunching = False
+        self._elevation_prompt_count = 0
 
         # ---- 状态 ----
         self._countdown_job: Optional[str] = None
@@ -310,6 +313,8 @@ class AutoClickerApp:
         self._log("程序已启动")
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self.root.after(80, self._tick)
+        if not os.environ.get("AUTO_CLICKER_SKIP_ELEVATION_CHECK"):
+            self.root.after(220, self._check_elevation_on_startup)
 
     # ------------------------------------------------------------------
     # 缩放 & 字体
@@ -3247,6 +3252,72 @@ class AutoClickerApp:
     # ------------------------------------------------------------------
     # 启动 / 停止
     # ------------------------------------------------------------------
+    def _relaunch_as_admin(self) -> bool:
+        """通过 ShellExecuteW 的 runas 动作请求 UAC 重启当前工具。"""
+        if getattr(sys, "frozen", False):
+            executable = sys.executable
+            args = sys.argv[1:]
+        else:
+            executable = sys.executable
+            args = sys.argv
+        params = subprocess.list2cmdline([str(a) for a in args])
+        return winapi.shell_execute_runas(executable, params, str(self.base_dir))
+
+    def _offer_admin_restart(self, title: str) -> bool:
+        """目标游戏比当前进程权限高时，询问用户是否用 UAC 自动重启。
+
+        Windows 的 UIPI 安全边界不允许普通权限进程向管理员进程注入模拟输入；
+        这不是换一个发送鼠标 API 就能可靠绕过的。能做的稳妥改进是：
+        普通双击也能发现权限不一致，并让用户“一键”通过 UAC 重启，不再需要
+        自己判断该双击哪个 bat。返回 True 表示已经发起并准备关闭当前窗口。
+        """
+        if self._elevation_relaunching:
+            return False
+        self._elevation_prompt_count += 1
+        self._log(
+            f"权限检查：目标窗口「{title}」权限高于当前工具（通常是管理员运行）。"
+            "Windows 会拦截普通权限程序向它发送模拟点击/按键。"
+        )
+        answer = messagebox.askyesno(
+            "需要管理员权限",
+            "检测到游戏以管理员身份运行，而工具当前是普通权限。\n\n"
+            "Windows 会阻止普通权限程序向管理员游戏发送鼠标点击、拖拽和按键，"
+            "可能表现为“显示运行中但完全不动”。\n\n"
+            "点「是」：现在以管理员身份重新启动工具（会弹 UAC 确认）。\n"
+            "点「否」：留在当前窗口；之后可关闭它，再双击同目录的「以管理员身份启动.bat」。\n\n"
+            "如果游戏其实不是管理员运行，点「否」后重试或反馈日志即可。",
+            parent=self.root,
+        )
+        if not answer:
+            self._log("权限检查：未以管理员身份重启；普通权限下可能无法向管理员游戏发送点击。")
+            return False
+        self._elevation_relaunching = True
+        if self._relaunch_as_admin():
+            self._log("正在以管理员身份重新启动工具，请在 UAC 窗口点「是」…")
+            # 新的提权实例由 ShellExecuteW 启动；关闭当前普通权限窗口，避免两个实例并存。
+            self._on_close()
+            return True
+        self._elevation_relaunching = False
+        messagebox.showwarning(
+            "管理员启动失败",
+            "没有成功请求管理员权限（可能取消了 UAC）。\n\n"
+            "请关闭工具后，右键同目录的「以管理员身份启动.bat」→ 以管理员身份运行，"
+            "或者直接右键「卫戍自动倒转助手.exe」→ 以管理员身份运行。",
+            parent=self.root,
+        )
+        return False
+
+    def _check_elevation_on_startup(self) -> None:
+        try:
+            if self._closing or self._elevation_relaunching:
+                return
+            title = self.var_target.get().strip()
+            if title and winapi.target_requires_elevation(title):
+                self._offer_admin_restart(title)
+        except Exception:
+            # 权限探测是增强提示，不能让一个探测失败把正常启动变成启动失败。
+            pass
+
     def _start_clicking(self) -> None:
         if self._closing:
             return
@@ -3308,6 +3379,20 @@ class AutoClickerApp:
             if not winapi.is_foreground(cfg.target_window):
                 # 这不是错误：引擎会等待窗口切到前台。这里只提醒一下。
                 self._log(f"提示：目标窗口「{cfg.target_window}」当前不在前台，运行后会等待它激活。")
+
+        # 普通权限不能向管理员窗口发送模拟输入（Windows UIPI）。
+        # 与稳定版 v2.11.3 相同：如果权限不一致，先提示并支持一键 UAC 重启。
+        if cfg.target_window.strip() and winapi.target_requires_elevation(cfg.target_window):
+            if self._offer_admin_restart(cfg.target_window):
+                return
+            self._log("权限不足：未开始自动操作。请以管理员身份重新启动工具后再试。")
+            messagebox.showwarning(
+                "需要管理员权限",
+                "游戏以管理员身份运行，而工具当前不是管理员，Windows 会拦截模拟点击。\n\n"
+                "本次没有开始运行。请关闭工具，使用「以管理员身份启动.bat」重新打开。",
+                parent=self.root,
+            )
+            return
 
         self._save_config_silent()
         self._set_running_ui(True)

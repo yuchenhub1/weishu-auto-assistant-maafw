@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sys
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -17,6 +18,9 @@ if str(ROOT) not in sys.path:
 
 import core  # noqa: E402
 import auto_clicker  # noqa: E402
+
+# 隐藏Tk界面测试不运行到真实 elevation 提示。
+os.environ.setdefault("AUTO_CLICKER_SKIP_ELEVATION_CHECK", "1")
 
 
 class _FastStop:

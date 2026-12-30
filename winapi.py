@@ -413,6 +413,108 @@ def foreground_pid() -> int:
 
 
 # ---------------------------------------------------------------------------
+# 权限 / UIPI（同步自正式稳定版 v2.11.3 的启动热修）
+# ---------------------------------------------------------------------------
+
+PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+TOKEN_QUERY = 0x0008
+TOKEN_ELEVATION_CLASS = 20
+
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+kernel32.OpenProcess.argtypes = (wt.DWORD, wt.BOOL, wt.DWORD)
+kernel32.OpenProcess.restype = wt.HANDLE
+kernel32.CloseHandle.argtypes = (wt.HANDLE,)
+kernel32.CloseHandle.restype = wt.BOOL
+advapi32.OpenProcessToken.argtypes = (wt.HANDLE, wt.DWORD, ctypes.POINTER(wt.HANDLE))
+advapi32.OpenProcessToken.restype = wt.BOOL
+advapi32.GetTokenInformation.argtypes = (
+    wt.HANDLE, ctypes.c_int, ctypes.c_void_p, wt.DWORD, ctypes.POINTER(wt.DWORD),
+)
+advapi32.GetTokenInformation.restype = wt.BOOL
+shell32.ShellExecuteW.argtypes = (
+    wt.HWND, wt.LPCWSTR, wt.LPCWSTR, wt.LPCWSTR, wt.LPCWSTR, ctypes.c_int,
+)
+shell32.ShellExecuteW.restype = ctypes.c_void_p
+
+
+class _TokenElevation(ctypes.Structure):
+    _fields_ = [("TokenIsElevated", wt.DWORD)]
+
+
+def window_process_id(title_substring: str) -> Optional[int]:
+    """标题匹配到的顶层窗口所属进程 PID；找不到窗口返回 None。"""
+    hwnd = find_window(title_substring)
+    if hwnd is None:
+        return None
+    pid = wt.DWORD(0)
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return int(pid.value) if int(pid.value) > 0 else None
+
+
+def is_process_elevated(pid: Optional[int] = None) -> Optional[bool]:
+    """进程是否以提升的（管理员/UAC elevated）令牌运行。
+
+    返回 None 表示读不到令牌。普通权限进程读取已经提升的进程令牌时，
+    Windows 常直接返回 ERROR_ACCESS_DENIED；调用方可以据此判断权限可能不一致。
+    """
+    target_pid = os.getpid() if pid is None else int(pid)
+    handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, target_pid)
+    if not handle:
+        return None
+    token = wt.HANDLE()
+    try:
+        if not advapi32.OpenProcessToken(handle, TOKEN_QUERY, ctypes.byref(token)):
+            return None
+        try:
+            elevation = _TokenElevation()
+            needed = wt.DWORD(0)
+            if not advapi32.GetTokenInformation(
+                    token, TOKEN_ELEVATION_CLASS, ctypes.byref(elevation),
+                    ctypes.sizeof(elevation), ctypes.byref(needed)):
+                return None
+            return bool(elevation.TokenIsElevated)
+        finally:
+            kernel32.CloseHandle(token)
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def is_current_process_elevated() -> bool:
+    """当前进程是否管理员令牌；识别失败按否处理。"""
+    return is_process_elevated() is True
+
+
+def target_requires_elevation(title_substring: str) -> bool:
+    """目标窗口很可能比当前进程权限高，Windows UIPI 会拦截模拟输入。
+
+    自己已是管理员时直接返回 False。目标不是管理员时返回 False。
+    普通权限进程读不到目标进程令牌（典型为 ERROR_ACCESS_DENIED）时返回 True：
+    这是管理员目标的常见表现，交给界面提示并让用户确认是否用 UAC 重启。
+    """
+    title = (title_substring or "").strip()
+    if not title or is_current_process_elevated():
+        return False
+    pid = window_process_id(title)
+    if pid is None:
+        return False
+    target = is_process_elevated(pid)
+    return target is not False
+
+
+def shell_execute_runas(executable: str, parameters: str = "", cwd: Optional[str] = None) -> bool:
+    """通过 UAC 请求重新启动当前程序；用户同意且 ShellExecute 成功返回 True。"""
+    try:
+        result = shell32.ShellExecuteW(
+            None, "runas", str(executable), parameters, str(cwd or os.getcwd()), 1,
+        )
+        return bool(result and int(result) > 32)
+    except Exception:
+        return False
+
+
+# ---------------------------------------------------------------------------
 # 热键：解析、格式化、全局监听
 # ---------------------------------------------------------------------------
 
