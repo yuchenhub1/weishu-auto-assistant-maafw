@@ -23,7 +23,8 @@ import cv2
 import numpy as np
 
 APP_NAME = "卫戍自动倒转助手"
-VERSION = "2.12.0-maafw.19"
+EDITION = "实验版"
+VERSION = "1.0.0"
 
 # ---------------------------------------------------------------------------
 # 数据结构
@@ -2927,7 +2928,8 @@ class Engine(threading.Thread):
                 )
                 self._log(
                     "MaaFW实验版：商店牌只用 MaaOCR 读干员名/装备名，不再用卡面模板匹配；"
-                    "模板的显示名必须与实际名称一致（如「迷迭香」「凯瑟琳」）。"
+                    "模板的显示名必须写对：与游戏内正式名称完全一致（如「迷迭香」「凯瑟琳」），"
+                    "不能写昵称、简写、同音字或错字；名字写错会识别不到或出售校验失败。"
                 )
                 for kw_label, kw_raw in zip(template_labels, template_ocr_keywords):
                     kw_tokens = parse_ocr_keywords(kw_raw)

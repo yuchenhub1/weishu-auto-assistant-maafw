@@ -614,7 +614,7 @@ class AutoClickerApp:
         line.pack(fill="x")
         tk.Label(line, text=core.APP_NAME, bg=NAVY, fg="#ffffff",
                  font=self.f_title, anchor="w").pack(side="left")
-        tk.Label(line, text=f" v{core.VERSION} ", bg=ACCENT, fg="#ffffff",
+        tk.Label(line, text=f" {core.EDITION} v{core.VERSION} ", bg=ACCENT, fg="#ffffff",
                  font=self.f_small, padx=px(6), pady=px(2)).pack(
                      side="left", padx=(px(8), 0), pady=(px(3), 0)
                  )
@@ -684,7 +684,7 @@ class AutoClickerApp:
     def _build_ui(self) -> None:
         px = self.px
         root = self.root
-        root.title(f"{core.APP_NAME} v{core.VERSION}")
+        root.title(f"{core.APP_NAME} {core.EDITION} v{core.VERSION}")
         root.configure(bg=BG)
 
         # 顶部图标
@@ -730,8 +730,11 @@ class AutoClickerApp:
                  bg=CARD, fg=MUTED, font=self.f_small, anchor="w").pack(fill="x", pady=(px(5), 0))
         self.lbl_resolution_warning = tk.Label(
             body,
-            text="【MaaFW实验版】商店识别已改为 MaaOCR 按显示名匹配：模板截图不再用于卡面比较，"
-                 "请把干员/装备模板的显示名写成游戏内正式名称。"
+            text="【重要提醒｜模板名字必须写对】干员模板的“显示名”必须与游戏内正式干员名完全一致，"
+                 "例如「诗怀雅」；不能写昵称、简写、同音字或错字。名字写错会导致识别不到，"
+                 "或选中后OCR校验不通过而停止。装备模板同样必须写正式名称。"
+                 "请勿随意重命名程序文件「卫戍自动倒转助手.exe」；要区分版本请解压到不同文件夹。\n"
+                 "【MaaFW实验版】商店识别由 MaaOCR 按显示名匹配：模板截图不再用于卡面比较。"
                  "识别稳定性提醒：推荐分辨率 2560×1440，至少 1920×1080（UI缩放100%）。"
                  "分辨率越低，金币、资金数字和小文字越容易漏识；改过分辨率、窗口大小或界面缩放后，"
                  "请重新标定区域；买后自动用金币若认不到金币，"
@@ -795,7 +798,7 @@ class AutoClickerApp:
         )
         self.template_list_frame = self.operator_template_list_frame  # 兼容旧代码/旧探针
         group_specs = [
-            ("干员名称（MaaOCR）", "自动买牌 / 卖牌 / 奖励选择 · 显示名须为正式名",
+            ("干员名称（MaaOCR）", "自动买牌 / 卖牌 / 奖励选择 · 显示名必须写对：与游戏内正式名完全一致，不能写昵称或错字",
              "operator", self.operator_template_list_frame),
             ("装备名称（MaaOCR）", "自动买装备 · 显示名须为正式名",
              "equipment", self.equipment_template_list_frame),
@@ -806,7 +809,7 @@ class AutoClickerApp:
                       pady=(px(10) if group_i else 0, px(2)))
             tk.Label(head, text=title, bg=CARD, fg=TEXT,
                      font=self.f_body_bold).pack(side="left")
-            tk.Label(head, text=hint, bg=CARD, fg=MUTED,
+            tk.Label(head, text=hint, bg=CARD, fg=WARN if kind == "operator" else MUTED,
                      font=self.f_small).pack(side="left", padx=(px(6), 0))
             frame.grid(row=group_i * 2 + 1, column=0, sticky="nsew")
             frame.grid_columnconfigure(0, weight=1)
@@ -1900,8 +1903,11 @@ class AutoClickerApp:
             return
         current = self.template_names[idx] if idx < len(self.template_names) else ""
         new_name = simpledialog.askstring(
-            "重命名模板",
-            f"给「{self.template_paths[idx].stem}」起一个方便看的名（留空恢复用原文件名）：",
+            "重命名模板（必须写正式名）",
+            "请填写该模板对应的游戏内正式干员/装备名称（显示名），必须与游戏里完全一致。\n"
+            "不能写昵称、简写、同音字或错字；写错会导致识别不到或出售校验失败。\n"
+            f"例如：诗怀雅。当前文件：{self.template_paths[idx].stem}\n"
+            "留空会恢复使用原文件名（原文件名不是正式名时也会识别失败）：",
             initialvalue=current, parent=self.root,
         )
         if new_name is None:
@@ -3586,7 +3592,7 @@ class AutoClickerApp:
         exported_at = time.strftime("%Y-%m-%d %H:%M:%S")
         body = "\n".join(lines)
         text = (
-            f"卫戍自动倒转助手 v{VERSION} 运行日志\n"
+            f"卫戍自动倒转助手 {core.EDITION} v{VERSION} 运行日志\n"
             f"导出时间：{exported_at}\n"
             f"本次启动以来共 {len(lines)} 行\n"
             + "=" * 56 + "\n"

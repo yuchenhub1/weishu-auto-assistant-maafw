@@ -21,6 +21,28 @@ import auto_clicker  # noqa: E402
 
 
 class CoinTemplateSettingsTests(unittest.TestCase):
+    def test_internal_reminder_requires_exact_operator_name_and_new_edition_title(self):
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            sample = ROOT / "assets" / "coin_templates" / "coin_6.png"
+            with patch.object(auto_clicker, "app_dir", return_value=tmp):
+                root = tk.Tk(); root.withdraw()
+                try:
+                    app = auto_clicker.AutoClickerApp(root)
+                    self.assertEqual(root.title(), "卫戍自动倒转助手 实验版 v1.0.0")
+                    warning = app.lbl_resolution_warning.cget("text")
+                    self.assertIn("模板名字必须写对", warning)
+                    self.assertIn("不能写昵称、简写、同音字或错字", warning)
+                    self.assertIn("请勿随意重命名程序文件", warning)
+                    self.assertEqual(app._add_template_paths([sample], copy=True, kind="operator"), 1)
+                    with patch.object(auto_clicker.simpledialog, "askstring", return_value="诗怀雅") as ask:
+                        app._rename_template(0)
+                    self.assertIn("必须写正式名", ask.call_args.args[0])
+                    self.assertIn("不能写昵称、简写、同音字或错字", ask.call_args.args[1])
+                finally:
+                    app._closing = True
+                    root.destroy()
+
     def test_default_uses_builtins_custom_overrides_and_survives_reload(self):
         with tempfile.TemporaryDirectory() as d:
             tmp = Path(d)
